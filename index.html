@@ -348,10 +348,8 @@ function formView(o){const isNew=!o;o=o||{};const url=o.photo&&S.urls[o.photo];S
   let h=`<button class="x" data-act="close" aria-label="Закрыть">✕</button><h2>${isNew?'Новая заявка':'Заявка №'+o.id}</h2><form id="of" style="margin-top:14px">`;
   if(S.admin&&isNew)h+=`<div class="f"><label for="o-user">Заказчик</label><select id="o-user">${S.users.filter(u=>u.active).map(u=>`<option value="${u.user_id}" ${u.user_id===S.uid?'selected':''}>${esc(u.name||u.login)}</option>`).join('')}</select></div>`;
   h+=`<div class="f"><label for="o-product">Товар *</label><input id="o-product" required maxlength="300" value="${esc(o.product||'')}" placeholder="Что нужно купить"></div>
-    <div class="f"><label for="o-qty">Количество *</label><input id="o-qty" required maxlength="100" value="${esc(o.qty||'')}" placeholder="например: 10 шт, 2 коробки"></div>
-    <div class="f"><label for="o-link">Ссылка на товар</label><input id="o-link" maxlength="2000" value="${esc(o.link||'')}" placeholder="Taobao, 1688, Pinduoduo…" inputmode="url"></div>
-    <div class="f"><label for="o-photo">Фото</label>${url?`<img class="big" src="${esc(url)}" alt=""><label class="note"><input type="checkbox" id="o-delphoto">удалить фото</label>`:''}<input id="o-photo" type="file" accept="image/*"></div>
-    <div class="f"><label for="o-files">Файлы: Excel, Word, PDF</label><div class="files" id="o-files-cur">${filesOf(o).map(f=>fileHTML(f,true)).join('')}</div><input id="o-files" type="file" multiple accept=".xls,.xlsx,.doc,.docx,.pdf,.csv"><span class="note">До ${MAX_FILES} файлов, каждый до ${MAX_FILE_MB} МБ. Нужна ссылка, фото или файл.</span></div>
+    <div class="f"><label for="o-qty">Количество *</label><input id="o-qty" required maxlength="100" value="${esc(o.qty||'')}" placeholder="например: 10 шт, 2 коробки"></div>    <div class="f"><label for="o-photo">Фото</label>${url?`<img class="big" src="${esc(url)}" alt=""><label class="note"><input type="checkbox" id="o-delphoto">удалить фото</label>`:''}<input id="o-photo" type="file" accept="image/*"></div>
+    <div class="f"><label for="o-files">Файлы: Excel, Word, PDF</label><div class="files" id="o-files-cur">${filesOf(o).map(f=>fileHTML(f,true)).join('')}</div><input id="o-files" type="file" multiple accept=".xls,.xlsx,.doc,.docx,.pdf,.csv"><span class="note">До ${MAX_FILES} файлов, каждый до ${MAX_FILE_MB} МБ.</span></div>
     <div class="f"><label for="o-due">Желаемый срок</label><input id="o-due" type="date" value="${esc(o.due||'')}"></div>
     <div class="f"><label for="o-comment">Комментарий</label><textarea id="o-comment" maxlength="3000" placeholder="Цвет, размер, модель, пожелания">${esc(o.comment||'')}</textarea></div>
     <button class="btn primary" style="width:100%" type="submit">${isNew?'Отправить заявку':'Сохранить'}</button></form>`;
@@ -366,15 +364,13 @@ function shrink(file,max=1600){return new Promise((res,rej)=>{const u=URL.create
   img.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('Этот формат фото не поддерживается. Выберите JPG или PNG.'));};img.src=u;});}
 async function saveOrder(o){
   const v=id=>{const x=$('#'+id);return x?x.value.trim():'';};
-  const rec={product:v('o-product'),qty:v('o-qty'),link:v('o-link'),comment:v('o-comment'),due:v('o-due')||null};
+  const rec={product:v('o-product'),qty:v('o-qty'),comment:v('o-comment'),due:v('o-due')||null};
   const photo=$('#o-photo').files[0];const delPhoto=$('#o-delphoto')&&$('#o-delphoto').checked;
   const newFiles=[...$('#o-files').files];const keepFiles=filesOf(o).filter(f=>!S.rmFiles.has(f.path));
   if(!rec.product||!rec.qty)throw new Error('Заполните товар и количество');
   if(keepFiles.length+newFiles.length>MAX_FILES)throw new Error(`Не больше ${MAX_FILES} файлов в заявке`);
   for(const f of newFiles){if(!FILE_TYPES[ext(f.name)])throw new Error('Можно прикладывать только Excel, Word, PDF или CSV: '+f.name);
     if(f.size>MAX_FILE_MB*1048576)throw new Error(`Файл больше ${MAX_FILE_MB} МБ: ${f.name}`);}
-  const hasPhoto=photo||(o&&o.photo&&!delPhoto);
-  if(!rec.link&&!hasPhoto&&!keepFiles.length&&!newFiles.length)throw new Error('Добавьте ссылку, фото или файл');
   const owner=o?o.user_id:(S.admin&&$('#o-user')?$('#o-user').value:S.uid);
   const uploaded=[];const store=SB.storage.from('photos');
   const cleanup=()=>{if(uploaded.length)store.remove(uploaded).catch(()=>{});};
