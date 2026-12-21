@@ -314,7 +314,7 @@ function ordersView(){
 function renderList(){
   const el=$('#list');if(!el)return;const q=S.f.q.trim().toLowerCase();const t=today();
   const list=baseOrders().filter(o=>S.f.st==='all'||(S.f.st==='active'?o.status<5:o.status===+S.f.st))
-    .filter(o=>!q||[o.product,o.comment,o.qty,'№'+o.id,S.admin?userName(o.user_id):'',filesOf(o).map(f=>f.name).join(' ')].join(' ').toLowerCase().includes(q));
+    .filter(o=>!q||[o.product,o.comment,o.qty,o.supplier,'№'+o.id,S.admin?userName(o.user_id):'',filesOf(o).map(f=>f.name).join(' ')].join(' ').toLowerCase().includes(q));
   if(!list.length){el.innerHTML=`<div class="empty">${S.orders.length?'Ничего не найдено':'Заявок пока нет.<br>Нажмите «+ Новая заявка».'}</div>`;return;}
   el.innerHTML=list.map((o,i)=>{const url=o.photo&&S.urls[o.photo];const late=o.due&&o.due<t&&o.status<5;const nf=filesOf(o).length;const nm=msgsOf(o.id).length,nu=unreadOf(o.id);
     return `<div class="card order" style="--i:${Math.min(i,12)}" data-act="open" data-id="${o.id}">${url?`<img class="thumb" src="${esc(url)}" alt="" loading="lazy">`:`<div class="thumb nothumb">${nf?'📎':'📦'}</div>`}
@@ -342,7 +342,7 @@ async function openOrder(id){
   const o=S.orders.find(x=>x.id===+id);if(!o)return;S.open=o.id;const url=o.photo&&S.urls[o.photo];const fl=filesOf(o);
   let h=`<button class="x" data-act="close" aria-label="Закрыть">✕</button><h2>Заявка №${o.id}</h2><div class="meta">${S.admin?`<b>${esc(userName(o.user_id))}</b> · `:''}${fmtDT(o.created_at)}</div>`;
   h+=`<div class="card" style="margin-top:12px"><div class="mb" style="white-space:pre-wrap;word-break:break-word;font-size:15.5px">${esc(orderText(o))}</div>
-    ${o.qty||o.link||o.due?`<div class="kv" style="margin-top:10px">${o.qty?`<span>Количество</span><div>${esc(o.qty)}</div>`:''}${o.link?`<span>Ссылка</span><div>${linkHTML(o.link)}</div>`:''}${o.due?`<span>Срок</span><div>${fmtD(o.due)}</div>`:''}</div>`:''}</div>`;
+    ${o.supplier||o.qty||o.link||o.due?`<div class="kv" style="margin-top:10px">${o.supplier?`<span>Поставщик</span><div>${esc(o.supplier)}</div>`:''}${o.qty?`<span>Количество</span><div>${esc(o.qty)}</div>`:''}${o.link?`<span>Ссылка</span><div>${linkHTML(o.link)}</div>`:''}${o.due?`<span>Срок</span><div>${fmtD(o.due)}</div>`:''}</div>`:''}</div>`;
   if(url)h+=`<a href="${esc(url)}" target="_blank" rel="noopener"><img class="big" src="${esc(url)}" alt="Фото"></a>`;
   if(fl.length)h+=`<div class="sec">Файлы (${fl.length})</div><div class="files">${fl.map(f=>fileHTML(f,false)).join('')}</div>`;
   h+=`<div class="sec">Переписка</div><div class="card"><div class="chat" id="chat"><span class="none">Загрузка…</span></div>
@@ -410,6 +410,7 @@ function formView(o){const isNew=!o;o=o||{};const url=o.photo&&S.urls[o.photo];S
   let h=`<button class="x" data-act="close" aria-label="Закрыть">✕</button><h2>${isNew?'Новая заявка':'Заявка №'+o.id}</h2><form id="of" style="margin-top:14px">`;
   if(S.admin&&isNew)h+=`<div class="f"><label for="o-user">Заказчик</label><select id="o-user">${S.users.filter(u=>u.active).map(u=>`<option value="${u.user_id}" ${u.user_id===S.uid?'selected':''}>${esc(u.name||u.login)}</option>`).join('')}</select></div>`;
   h+=`<div class="f"><label for="o-text">Текст заявки *</label><textarea id="o-text" required maxlength="5000" style="min-height:170px" placeholder="Опишите, что нужно: товар, количество, цвет, размер, сроки…">${esc(orderText(o))}</textarea></div>
+    <div class="f"><label for="o-supplier">Поставщик</label><input id="o-supplier" maxlength="300" value="${esc(o.supplier||'')}" placeholder="Необязательно: название, контакт, WeChat"></div>
     <div class="f"><label for="o-photo">Фото</label>${url?`<img class="big" src="${esc(url)}" alt=""><label class="note"><input type="checkbox" id="o-delphoto">удалить фото</label>`:''}<input id="o-photo" type="file" accept="image/*"></div>
     <div class="f"><label for="o-files">Файлы: Excel, Word, PDF</label><div class="files" id="o-files-cur">${filesOf(o).map(f=>fileHTML(f,true)).join('')}</div><input id="o-files" type="file" multiple accept=".xls,.xlsx,.doc,.docx,.pdf,.csv"><span class="note">До ${MAX_FILES} файлов, каждый до ${MAX_FILE_MB} МБ.</span></div>
     <button class="btn primary" style="width:100%" type="submit">${isNew?'Отправить заявку':'Сохранить'}</button></form>`;
@@ -426,7 +427,7 @@ async function saveOrder(o){
   const v=id=>{const x=$('#'+id);return x?x.value.trim():'';};
   const text=v('o-text');
   if(!text)throw new Error('Напишите текст заявки');
-  const rec={product:titleOf(text),comment:text};
+  const rec={product:titleOf(text),comment:text,supplier:v('o-supplier')||null};
   const photo=$('#o-photo').files[0];const delPhoto=$('#o-delphoto')&&$('#o-delphoto').checked;
   const newFiles=[...$('#o-files').files];const keepFiles=filesOf(o).filter(f=>!S.rmFiles.has(f.path));
   if(keepFiles.length+newFiles.length>MAX_FILES)throw new Error(`Не больше ${MAX_FILES} файлов в заявке`);
