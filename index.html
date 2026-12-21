@@ -151,6 +151,22 @@ select option{background:#221b18;color:var(--ink)}
 .fileitem .sz{color:var(--muted);font-size:12px;white-space:nowrap}
 .fileitem .rm{border:0;background:var(--danger-bg);color:var(--danger);border-radius:999px;width:28px;height:28px;cursor:pointer;flex:none}
 
+/* Переписка */
+.chat{display:flex;flex-direction:column;gap:8px}
+.msg{max-width:86%;padding:10px 12px;border-radius:18px 18px 18px 6px;background:var(--surface-2);border:1px solid var(--line);align-self:flex-start}
+.msg.me{align-self:flex-end;border-radius:18px 18px 6px 18px;background:rgba(227,0,15,.14);border-color:rgba(227,0,15,.35)}
+.msg .mh{font-size:12px;color:var(--muted);margin-bottom:3px}
+.msg .mh b{color:var(--ink)}
+.msg .mb{white-space:pre-wrap;word-break:break-word}
+.msg .files{margin-top:6px}
+.chat .none{color:var(--muted);font-size:14px}
+.composer{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.composer textarea{min-height:64px;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:rgba(255,255,255,.045);font-size:16px;resize:vertical;width:100%}
+.composer textarea:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.composer .crow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.composer input[type=file]{flex:1;min-width:0;font-size:13px;color:var(--muted)}
+.newmsg{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--accent);color:#fff;margin-left:4px;vertical-align:1px}
+
 @media (min-width:860px){
   #sheet .pan{top:50%;bottom:auto;left:50%;right:auto;width:min(640px,92vw);transform:translate(-50%,-50%);border-radius:26px;max-height:90vh;animation:fade .2s both}
 }
@@ -176,7 +192,13 @@ const FILE_COLORS={xls:'#6ddc9a',xlsx:'#6ddc9a',csv:'#6ddc9a',doc:'#9cc0ff',docx
 const MAX_FILES=5,MAX_FILE_MB=10;
 const APP_URL=location.origin+location.pathname.replace(/index\.html$/,'');
 let SB;
-const S={uid:null,email:'',me:null,admin:false,orders:[],users:[],invites:[],urls:{},f:{st:'all',u:'all',q:''},tab:'orders',open:null,rmFiles:new Set()};
+const S={uid:null,email:'',me:null,admin:false,orders:[],users:[],invites:[],urls:{},f:{st:'all',u:'all',q:''},tab:'orders',open:null,rmFiles:new Set(),msgs:[]};
+/* Прочитанные сообщения: {order_id: последний увиденный id} — хранится на этом устройстве */
+const seenKey=()=>'zk-seen-'+S.uid;
+function seenMap(){try{return JSON.parse(localStorage.getItem(seenKey())||'{}');}catch(e){return{};}}
+function markSeen(oid,mid){const m=seenMap();if((m[oid]||0)<mid){m[oid]=mid;try{localStorage.setItem(seenKey(),JSON.stringify(m));}catch(e){}}}
+const msgsOf=oid=>S.msgs.filter(m=>m.order_id===oid);
+function unreadOf(oid){const s=seenMap()[oid]||0;return msgsOf(oid).filter(m=>m.user_id!==S.uid&&m.id>s).length;}
 
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -209,7 +231,7 @@ function linkHTML(t){t=String(t||'').trim();if(!t)return'';
   const rest=m&&t!==m[0]?`<div class="note">${esc(t)}</div>`:'';
   return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Открыть ссылку ↗</a>${rest}`;}
 function fileHTML(f,removable){const e=ext(f.name);
-  return `<div class="fileitem" ${removable?'':`data-act="dl" data-v="${esc(f.path)}"`} role="button" tabindex="0"><span class="ic" style="--c:${FILE_COLORS[e]||'#cdc5bf'}">${esc((e||'файл').toUpperCase())}</span><span class="nm">${esc(f.name)}</span><span class="sz">${f.size?fsize(f.size):''}</span>${removable?`<button type="button" class="rm" data-act="rmfile" data-v="${esc(f.path)}" aria-label="Убрать файл">✕</button>`:''}</div>`;}
+  return `<div class="fileitem" ${removable?'':`data-act="dl" data-v="${esc(f.path)}" data-n="${esc(f.name)}"`} role="button" tabindex="0"><span class="ic" style="--c:${FILE_COLORS[e]||'#cdc5bf'}">${esc((e||'файл').toUpperCase())}</span><span class="nm">${esc(f.name)}</span><span class="sz">${f.size?fsize(f.size):''}</span>${removable?`<button type="button" class="rm" data-act="rmfile" data-v="${esc(f.path)}" aria-label="Убрать файл">✕</button>`:''}</div>`;}
 
 /* ---------- вход ---------- */
 function logoImg(cls){return `<img class="${cls}" src="${LOGO}" alt="Jetigen Cargo" onerror="this.remove()">`;}
@@ -255,10 +277,11 @@ async function redeem(code,name){const {error}=await SB.rpc('redeem_invite',{p_c
 /* ---------- данные ---------- */
 async function reload(){
   try{
-    const q=[SB.from('orders').select('*').order('created_at',{ascending:false}),SB.from('profiles').select('*').order('created_at')];
+    const q=[SB.from('orders').select('*').order('created_at',{ascending:false}),SB.from('profiles').select('*').order('created_at'),
+      SB.from('order_messages').select('id,order_id,user_id').order('id')];
     if(S.admin)q.push(SB.from('invites').select('*').order('created_at',{ascending:false}));
     const r=await Promise.all(q);for(const x of r)if(x.error)throw x.error;
-    S.orders=r[0].data||[];S.users=r[1].data||[];S.invites=S.admin?(r[2].data||[]):[];
+    S.orders=r[0].data||[];S.users=r[1].data||[];S.msgs=r[2].data||[];S.invites=S.admin?(r[3].data||[]):[];
     const me=userById(S.uid);if(me&&(!me.active||me.role!==S.me.role)){location.reload();return;}
     await signPhotos();
   }catch(e){toast(errMsg(e),'err');}
@@ -290,10 +313,10 @@ function renderList(){
   const list=baseOrders().filter(o=>S.f.st==='all'||(S.f.st==='active'?o.status<5:o.status===+S.f.st))
     .filter(o=>!q||[o.product,o.comment,o.qty,'№'+o.id,S.admin?userName(o.user_id):'',filesOf(o).map(f=>f.name).join(' ')].join(' ').toLowerCase().includes(q));
   if(!list.length){el.innerHTML=`<div class="empty">${S.orders.length?'Ничего не найдено':'Заявок пока нет.<br>Нажмите «+ Новая заявка».'}</div>`;return;}
-  el.innerHTML=list.map((o,i)=>{const url=o.photo&&S.urls[o.photo];const late=o.due&&o.due<t&&o.status<5;const nf=filesOf(o).length;
+  el.innerHTML=list.map((o,i)=>{const url=o.photo&&S.urls[o.photo];const late=o.due&&o.due<t&&o.status<5;const nf=filesOf(o).length;const nm=msgsOf(o.id).length,nu=unreadOf(o.id);
     return `<div class="card order" style="--i:${Math.min(i,12)}" data-act="open" data-id="${o.id}">${url?`<img class="thumb" src="${esc(url)}" alt="" loading="lazy">`:`<div class="thumb nothumb">${nf?'📎':'📦'}</div>`}
     <div class="body"><div class="row1"><b>${esc(o.product)}</b><span class="pill" style="--c:${STC[o.status]}">${ST[o.status]}</span></div>
-    <div class="meta">${esc(o.qty)}${S.admin?` · <b>${esc(userName(o.user_id))}</b>`:''}${nf?` · 📎 ${nf}`:''}</div>
+    <div class="meta">${esc(o.qty)}${S.admin?` · <b>${esc(userName(o.user_id))}</b>`:''}${nf?` · 📎 ${nf}`:''}${nm?` · 💬 ${nm}`:''}${nu?`<span class="newmsg">новое: ${nu}</span>`:''}</div>
     <div class="meta">№${o.id} · ${fmtD(o.created_at)}${o.due?` · <span class="${late?'late':''}">срок ${fmtD(o.due)}</span>`:''}</div></div></div>`;}).join('');
 }
 function usersView(){
@@ -322,6 +345,9 @@ async function openOrder(id){
     ${o.due?`<span>Срок</span><div class="${o.due<today()&&o.status<5?'late':''}">${fmtD(o.due)}</div>`:''}
     ${o.comment?`<span>Комментарий</span><div>${esc(o.comment)}</div>`:''}</div></div>`;
   if(fl.length)h+=`<div class="sec">Файлы (${fl.length})</div><div class="files">${fl.map(f=>fileHTML(f,false)).join('')}</div>`;
+  h+=`<div class="sec">Переписка</div><div class="card"><div class="chat" id="chat"><span class="none">Загрузка…</span></div>
+    <form class="composer" id="mf"><textarea id="m-body" maxlength="3000" placeholder="${S.admin?'Ответ пользователю…':'Написать администратору…'}"></textarea>
+    <div class="crow"><input id="m-files" type="file" multiple accept="image/*,.xls,.xlsx,.doc,.docx,.pdf,.csv" aria-label="Вложения"><button class="btn primary sm" type="submit">Отправить</button></div></form></div>`;
   h+=`<div class="sec">Статус</div>`;
   if(S.admin)h+=`<div class="stgrid">${ST.map((t,i)=>`<button class="stbtn ${o.status===i?'on':''}" style="--c:${STC[i]}" data-act="setst" data-v="${i}">${i+1}. ${t}</button>`).join('')}</div>`;
   else h+=`<div class="card steps">${ST.map((t,i)=>`<div class="step ${i<o.status?'done':''} ${i===o.status?'cur':''}"><span class="dot"></span>${t}</div>`).join('')}</div>`;
@@ -329,6 +355,9 @@ async function openOrder(id){
   if(canEdit(o))h+=`<div class="acts"><button class="btn" data-act="edit">Изменить</button><button class="btn danger" data-act="del">Удалить</button></div>`;
   else if(!S.admin)h+=`<p class="note">Заявку уже взяли в работу — изменить её может только администратор.</p>`;
   sheet(h);
+  $('#mf').onsubmit=async e=>{e.preventDefault();const btn=$('#mf button[type=submit]');btn.disabled=true;btn.textContent='Отправка…';
+    try{await sendMsg(o);}catch(err){toast(errMsg(err),'err');}btn.disabled=false;btn.textContent='Отправить';};
+  loadChat(o.id);
   const {data,error}=await SB.from('order_history').select('*').eq('order_id',o.id).order('changed_at');
   const el=$('#hist');if(!el||S.open!==o.id)return;
   if(error){el.textContent=errMsg(error);return;}
@@ -338,10 +367,43 @@ async function setStatus(n){const o=S.orders.find(x=>x.id===S.open);if(!o||o.sta
   const {data,error}=await SB.from('orders').update({status:n}).eq('id',o.id).select();
   if(error)return toast(errMsg(error),'err');if(!data||!data.length)return toast('Нет прав на это действие','err');
   Object.assign(o,data[0]);toast('Статус: '+ST[n]);render();openOrder(o.id);}
-async function download(path){const o=S.orders.find(x=>x.id===S.open);const f=filesOf(o).find(x=>x.path===path);if(!f)return;
-  const {data,error}=await SB.storage.from('photos').createSignedUrl(path,600,{download:f.name});
+async function download(path,name){if(!path)return;
+  const {data,error}=await SB.storage.from('photos').createSignedUrl(path,600,{download:name||true});
   if(error||!data)return toast(errMsg(error||'Не удалось открыть файл'),'err');
-  const a=document.createElement('a');a.href=data.signedUrl;a.download=f.name;a.rel='noopener';document.body.appendChild(a);a.click();a.remove();}
+  const a=document.createElement('a');a.href=data.signedUrl;a.download=name||'';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();}
+
+/* ---------- переписка ---------- */
+async function loadChat(oid){
+  const {data,error}=await SB.from('order_messages').select('*').eq('order_id',oid).order('id');
+  const el=$('#chat');if(!el||S.open!==oid)return;
+  if(error){el.innerHTML=`<span class="none">${esc(errMsg(error))}</span>`;return;}
+  const list=data||[];
+  el.innerHTML=list.map(m=>{const me=m.user_id===S.uid;
+    return `<div class="msg ${me?'me':''}"><div class="mh"><b>${me?'Вы':esc(m.author_name||'—')}</b> · ${fmtDT(m.created_at)}</div>${m.body?`<div class="mb">${esc(m.body)}</div>`:''}${filesOf(m).length?`<div class="files">${filesOf(m).map(f=>fileHTML(f,false)).join('')}</div>`:''}</div>`;}).join('')
+    ||`<span class="none">Сообщений пока нет. ${S.admin?'Напишите ответ пользователю.':'Здесь можно задать вопрос администратору.'}</span>`;
+  if(list.length){markSeen(oid,list[list.length-1].id);renderList();}
+}
+async function sendMsg(o){
+  const body=$('#m-body').value.trim();const fl=[...$('#m-files').files];
+  if(!body&&!fl.length)throw new Error('Напишите сообщение или приложите файл');
+  if(fl.length>MAX_FILES)throw new Error(`Не больше ${MAX_FILES} файлов в сообщении`);
+  for(const f of fl){const img=/^image\//.test(f.type);if(!img&&!FILE_TYPES[ext(f.name)])throw new Error('Можно прикладывать фото, Excel, Word, PDF или CSV: '+f.name);
+    if(!img&&f.size>MAX_FILE_MB*1048576)throw new Error(`Файл больше ${MAX_FILE_MB} МБ: ${f.name}`);}
+  const store=SB.storage.from('photos');const uploaded=[];const files=[];
+  try{
+    for(const f of fl){
+      if(/^image\//.test(f.type)){const blob=await shrink(f);const p=`${o.user_id}/m-${Date.now()}-${rnd()}.jpg`;
+        const {error}=await store.upload(p,blob,{contentType:'image/jpeg'});if(error)throw error;uploaded.push(p);
+        files.push({path:p,name:f.name.replace(/\.[^.]+$/,'')+'.jpg',size:blob.size});}
+      else{const e=ext(f.name);const p=`${o.user_id}/m-${Date.now()}-${rnd()}.${e}`;
+        const {error}=await store.upload(p,f,{contentType:FILE_TYPES[e]});if(error)throw error;uploaded.push(p);files.push({path:p,name:f.name,size:f.size});}
+    }
+    const {data,error}=await SB.from('order_messages').insert({order_id:o.id,body,files}).select('id,order_id,user_id');
+    if(error||!data||!data.length)throw error||new Error('Нет прав на это действие');
+    S.msgs.push(data[0]);
+  }catch(e){if(uploaded.length)store.remove(uploaded).catch(()=>{});throw e;}
+  $('#m-body').value='';$('#m-files').value='';toast('Отправлено');await loadChat(o.id);
+}
 
 /* ---------- форма ---------- */
 function formView(o){const isNew=!o;o=o||{};const url=o.photo&&S.urls[o.photo];S.rmFiles=new Set();
@@ -393,9 +455,11 @@ async function saveOrder(o){
   if(o)openOrder(o.id);
 }
 async function delOrder(){const o=S.orders.find(x=>x.id===S.open);if(!o)return;if(!confirm(`Удалить заявку №${o.id} «${o.product}»?`))return;
+  const mr=await SB.from('order_messages').select('files').eq('order_id',o.id);
   const {data,error}=await SB.from('orders').delete().eq('id',o.id).select();
   if(error)return toast(errMsg(error),'err');if(!data||!data.length)return toast('Нет прав на это действие','err');
   const paths=filesOf(o).map(f=>f.path);if(o.photo)paths.push(o.photo);
+  for(const m of mr.data||[])for(const f of filesOf(m))paths.push(f.path);
   if(paths.length)SB.storage.from('photos').remove(paths).catch(()=>{});
   toast('Заявка удалена');closeSheet();reload();}
 
@@ -424,7 +488,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
     case 'edit':formView(S.orders.find(x=>x.id===S.open));break;
     case 'del':delOrder();break;
     case 'setst':setStatus(+v);break;
-    case 'dl':download(v);break;
+    case 'dl':download(v,b.dataset.n);break;
     case 'rmfile':e.preventDefault();S.rmFiles.add(v);b.closest('.fileitem').remove();break;
     case 'mkinv':mkInvite();break;
     case 'shareinv':shareInvite(v);break;
@@ -434,6 +498,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   }});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sheet').classList.contains('open'))closeSheet();
   if(e.key==='Enter'&&e.target.matches('.fileitem[data-act=dl]'))e.target.click();});
+/* Новые сообщения: открытая переписка обновляется каждые 20 с, список — раз в минуту */
+setInterval(()=>{if(document.visibilityState!=='visible'||!S.me)return;if(S.open&&$('#chat'))loadChat(S.open);},20000);
+setInterval(()=>{if(document.visibilityState==='visible'&&S.me&&!$('#sheet').classList.contains('open'))reload();},60000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.me&&!$('#sheet').classList.contains('open'))reload();});
 
 /* ---------- запуск ---------- */
