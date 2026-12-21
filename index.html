@@ -222,6 +222,9 @@ function emailToLogin(e){e=String(e||'');return e.toLowerCase().endsWith('@'+LOG
 const userById=id=>S.users.find(u=>u.user_id===id);
 const userName=id=>{const u=userById(id);return u?(u.name||u.login):'—';};
 const canEdit=o=>S.admin||(o.user_id===S.uid&&o.status===0);
+/* Заявка — свободный текст: в product хранится первая строка (заголовок для списка), в comment — весь текст */
+function titleOf(t){const l=String(t||'').split('\n').map(s=>s.trim()).find(Boolean)||'Заявка';return l.length>80?l.slice(0,79)+'…':l;}
+function orderText(o){const p=o.product||'',c=o.comment||'';if(!c)return p;if(!p||c.startsWith(p.replace(/…$/,'')))return c;return p+'\n'+c;}
 
 function linkHTML(t){t=String(t||'').trim();if(!t)return'';
   const m=t.match(/https?:\/\/[^\s，。、"'<>]+/i);
@@ -304,7 +307,7 @@ function ordersView(){
   const base=baseOrders();const cnt=ST.map((_,i)=>base.filter(o=>o.status===i).length);
   const chip=(v,t,n)=>`<button class="chip ${String(S.f.st)===String(v)?'on':''}" data-act="st" data-v="${v}">${t}<i>${n}</i></button>`;
   let h=`<div class="chips">${chip('all','Все',base.length)}${chip('active','Активные',base.filter(o=>o.status<5).length)}${ST.map((t,i)=>chip(i,t,cnt[i])).join('')}</div>`;
-  h+=`<div class="filters"><input id="f-q" type="search" placeholder="Поиск по товару" value="${esc(S.f.q)}">`;
+  h+=`<div class="filters"><input id="f-q" type="search" placeholder="Поиск по тексту заявки" value="${esc(S.f.q)}">`;
   if(S.admin)h+=`<select id="f-u"><option value="all">Все пользователи</option>${S.users.map(u=>`<option value="${u.user_id}" ${S.f.u===u.user_id?'selected':''}>${esc(u.name||u.login)}</option>`).join('')}</select>`;
   return h+`</div><div id="list"></div>`;
 }
@@ -316,7 +319,7 @@ function renderList(){
   el.innerHTML=list.map((o,i)=>{const url=o.photo&&S.urls[o.photo];const late=o.due&&o.due<t&&o.status<5;const nf=filesOf(o).length;const nm=msgsOf(o.id).length,nu=unreadOf(o.id);
     return `<div class="card order" style="--i:${Math.min(i,12)}" data-act="open" data-id="${o.id}">${url?`<img class="thumb" src="${esc(url)}" alt="" loading="lazy">`:`<div class="thumb nothumb">${nf?'📎':'📦'}</div>`}
     <div class="body"><div class="row1"><b>${esc(o.product)}</b><span class="pill" style="--c:${STC[o.status]}">${ST[o.status]}</span></div>
-    <div class="meta">${esc(o.qty)}${S.admin?` · <b>${esc(userName(o.user_id))}</b>`:''}${nf?` · 📎 ${nf}`:''}${nm?` · 💬 ${nm}`:''}${nu?`<span class="newmsg">новое: ${nu}</span>`:''}</div>
+    <div class="meta">${[o.qty?esc(o.qty):'',S.admin?`<b>${esc(userName(o.user_id))}</b>`:'',nf?`📎 ${nf}`:'',nm?`💬 ${nm}`:''].filter(Boolean).join(' · ')}${nu?`<span class="newmsg">новое: ${nu}</span>`:''}</div>
     <div class="meta">№${o.id} · ${fmtD(o.created_at)}${o.due?` · <span class="${late?'late':''}">срок ${fmtD(o.due)}</span>`:''}</div></div></div>`;}).join('');
 }
 function usersView(){
@@ -337,13 +340,10 @@ function sheet(html){$('#pan').innerHTML=html;$('#pan').scrollTop=0;$('#sheet').
 function closeSheet(){$('#sheet').classList.remove('open');document.body.style.overflow='';S.open=null;}
 async function openOrder(id){
   const o=S.orders.find(x=>x.id===+id);if(!o)return;S.open=o.id;const url=o.photo&&S.urls[o.photo];const fl=filesOf(o);
-  let h=`<button class="x" data-act="close" aria-label="Закрыть">✕</button><h2>${esc(o.product)}</h2><div class="meta">Заявка №${o.id} · ${fmtDT(o.created_at)}</div>`;
-  if(url)h+=`<a href="${esc(url)}" target="_blank" rel="noopener"><img class="big" src="${esc(url)}" alt="Фото товара"></a>`;
-  h+=`<div class="card" style="margin-top:12px"><div class="kv">${S.admin?`<span>Заказчик</span><div><b>${esc(userName(o.user_id))}</b></div>`:''}
-    <span>Количество</span><div>${esc(o.qty||'—')}</div>
-    ${o.link?`<span>Ссылка</span><div>${linkHTML(o.link)}</div>`:''}
-    ${o.due?`<span>Срок</span><div class="${o.due<today()&&o.status<5?'late':''}">${fmtD(o.due)}</div>`:''}
-    ${o.comment?`<span>Комментарий</span><div>${esc(o.comment)}</div>`:''}</div></div>`;
+  let h=`<button class="x" data-act="close" aria-label="Закрыть">✕</button><h2>Заявка №${o.id}</h2><div class="meta">${S.admin?`<b>${esc(userName(o.user_id))}</b> · `:''}${fmtDT(o.created_at)}</div>`;
+  h+=`<div class="card" style="margin-top:12px"><div class="mb" style="white-space:pre-wrap;word-break:break-word;font-size:15.5px">${esc(orderText(o))}</div>
+    ${o.qty||o.link||o.due?`<div class="kv" style="margin-top:10px">${o.qty?`<span>Количество</span><div>${esc(o.qty)}</div>`:''}${o.link?`<span>Ссылка</span><div>${linkHTML(o.link)}</div>`:''}${o.due?`<span>Срок</span><div>${fmtD(o.due)}</div>`:''}</div>`:''}</div>`;
+  if(url)h+=`<a href="${esc(url)}" target="_blank" rel="noopener"><img class="big" src="${esc(url)}" alt="Фото"></a>`;
   if(fl.length)h+=`<div class="sec">Файлы (${fl.length})</div><div class="files">${fl.map(f=>fileHTML(f,false)).join('')}</div>`;
   h+=`<div class="sec">Переписка</div><div class="card"><div class="chat" id="chat"><span class="none">Загрузка…</span></div>
     <form class="composer" id="mf"><textarea id="m-body" maxlength="3000" placeholder="${S.admin?'Ответ пользователю…':'Написать администратору…'}"></textarea>
@@ -409,11 +409,9 @@ async function sendMsg(o){
 function formView(o){const isNew=!o;o=o||{};const url=o.photo&&S.urls[o.photo];S.rmFiles=new Set();
   let h=`<button class="x" data-act="close" aria-label="Закрыть">✕</button><h2>${isNew?'Новая заявка':'Заявка №'+o.id}</h2><form id="of" style="margin-top:14px">`;
   if(S.admin&&isNew)h+=`<div class="f"><label for="o-user">Заказчик</label><select id="o-user">${S.users.filter(u=>u.active).map(u=>`<option value="${u.user_id}" ${u.user_id===S.uid?'selected':''}>${esc(u.name||u.login)}</option>`).join('')}</select></div>`;
-  h+=`<div class="f"><label for="o-product">Товар *</label><input id="o-product" required maxlength="300" value="${esc(o.product||'')}" placeholder="Что нужно купить"></div>
-    <div class="f"><label for="o-qty">Количество *</label><input id="o-qty" required maxlength="100" value="${esc(o.qty||'')}" placeholder="например: 10 шт, 2 коробки"></div>    <div class="f"><label for="o-photo">Фото</label>${url?`<img class="big" src="${esc(url)}" alt=""><label class="note"><input type="checkbox" id="o-delphoto">удалить фото</label>`:''}<input id="o-photo" type="file" accept="image/*"></div>
+  h+=`<div class="f"><label for="o-text">Текст заявки *</label><textarea id="o-text" required maxlength="5000" style="min-height:170px" placeholder="Опишите, что нужно: товар, количество, цвет, размер, сроки…">${esc(orderText(o))}</textarea></div>
+    <div class="f"><label for="o-photo">Фото</label>${url?`<img class="big" src="${esc(url)}" alt=""><label class="note"><input type="checkbox" id="o-delphoto">удалить фото</label>`:''}<input id="o-photo" type="file" accept="image/*"></div>
     <div class="f"><label for="o-files">Файлы: Excel, Word, PDF</label><div class="files" id="o-files-cur">${filesOf(o).map(f=>fileHTML(f,true)).join('')}</div><input id="o-files" type="file" multiple accept=".xls,.xlsx,.doc,.docx,.pdf,.csv"><span class="note">До ${MAX_FILES} файлов, каждый до ${MAX_FILE_MB} МБ.</span></div>
-    <div class="f"><label for="o-due">Желаемый срок</label><input id="o-due" type="date" value="${esc(o.due||'')}"></div>
-    <div class="f"><label for="o-comment">Комментарий</label><textarea id="o-comment" maxlength="3000" placeholder="Цвет, размер, модель, пожелания">${esc(o.comment||'')}</textarea></div>
     <button class="btn primary" style="width:100%" type="submit">${isNew?'Отправить заявку':'Сохранить'}</button></form>`;
   sheet(h);
   $('#of').onsubmit=async e=>{e.preventDefault();const btn=$('#of button[type=submit]');btn.disabled=true;btn.textContent='Сохранение…';
@@ -426,10 +424,11 @@ function shrink(file,max=1600){return new Promise((res,rej)=>{const u=URL.create
   img.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('Этот формат фото не поддерживается. Выберите JPG или PNG.'));};img.src=u;});}
 async function saveOrder(o){
   const v=id=>{const x=$('#'+id);return x?x.value.trim():'';};
-  const rec={product:v('o-product'),qty:v('o-qty'),comment:v('o-comment'),due:v('o-due')||null};
+  const text=v('o-text');
+  if(!text)throw new Error('Напишите текст заявки');
+  const rec={product:titleOf(text),comment:text};
   const photo=$('#o-photo').files[0];const delPhoto=$('#o-delphoto')&&$('#o-delphoto').checked;
   const newFiles=[...$('#o-files').files];const keepFiles=filesOf(o).filter(f=>!S.rmFiles.has(f.path));
-  if(!rec.product||!rec.qty)throw new Error('Заполните товар и количество');
   if(keepFiles.length+newFiles.length>MAX_FILES)throw new Error(`Не больше ${MAX_FILES} файлов в заявке`);
   for(const f of newFiles){if(!FILE_TYPES[ext(f.name)])throw new Error('Можно прикладывать только Excel, Word, PDF или CSV: '+f.name);
     if(f.size>MAX_FILE_MB*1048576)throw new Error(`Файл больше ${MAX_FILE_MB} МБ: ${f.name}`);}
