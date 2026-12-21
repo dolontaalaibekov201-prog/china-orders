@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Заказы из Китая</title>
+<meta name="theme-color" content="#b91c1c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--text:#16181d;--muted:#6b7280;--line:#e5e7eb;--acc:#b91c1c;--acc2:#991b1b;--ok:#16a34a;--danger:#dc2626;--danger-bg:#fee2e2;--r:14px}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--acc)}
+.wrap{max-width:760px;margin:0 auto;padding:0 12px 110px}
+.top{position:sticky;top:0;z-index:5;background:var(--acc);color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;display:flex;align-items:center;gap:10px}
+.top .ttl{font-weight:700;font-size:18px;flex:1;min-width:0}
+.top .who{font-size:13px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40vw}
+.top button{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:10px;padding:7px 10px;font-size:14px;cursor:pointer}
+.tabs{display:flex;gap:6px;margin:12px 0 0}
+.tabs button{flex:1;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px;cursor:pointer;font-weight:600}
+.tabs button.on{background:var(--text);color:#fff;border-color:var(--text)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 12px;font-size:14px;cursor:pointer;white-space:nowrap}
+.chip.on{background:var(--text);color:#fff;border-color:var(--text)}
+.chip i{font-style:normal;opacity:.6;margin-left:4px}
+.filters{display:flex;gap:8px;margin:6px 0 10px}
+.filters input,.filters select{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:var(--card)}
+.card{background:var(--card);border-radius:var(--r);box-shadow:0 1px 2px rgba(0,0,0,.06);padding:14px;margin:0 0 10px}
+.order{display:flex;gap:12px;cursor:pointer;align-items:flex-start}
+.order:active{background:#fafafa}
+.thumb{width:64px;height:64px;border-radius:10px;object-fit:cover;background:#eee;flex:0 0 auto}
+.nothumb{display:flex;align-items:center;justify-content:center;color:#bbb;font-size:26px}
+.order .body{flex:1;min-width:0}
+.row1{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+.row1 b{word-break:break-word}
+.meta{color:var(--muted);font-size:13px;margin-top:3px;word-break:break-word}
+.late{color:var(--danger);font-weight:600}
+.pill{flex:0 0 auto;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;color:var(--c);background:color-mix(in srgb,var(--c) 13%,#fff);white-space:nowrap}
+.fab{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom) + 16px);z-index:6;background:var(--acc);color:#fff;border:0;border-radius:999px;padding:14px 20px;font-weight:700;font-size:16px;box-shadow:0 6px 18px rgba(185,28,28,.35);cursor:pointer}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 14px;cursor:pointer;font-weight:600}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.danger{color:var(--danger);border-color:#fca5a5}
+.btn.sm{padding:6px 10px;font-size:14px}
+.btn:disabled{opacity:.5}
+.empty{text-align:center;color:var(--muted);padding:40px 10px}
+.gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.gate .card{width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px;padding:22px}
+.gate h1{margin:0;font-size:22px;text-align:center}
+.gate img{width:64px;height:64px;border-radius:16px;margin:0 auto}
+.muted{color:var(--muted)}
+.f{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.f label{font-size:14px;font-weight:600}
+.f input,.f textarea,.f select{border:1px solid var(--line);border-radius:10px;padding:11px 12px;background:#fff;width:100%}
+.f textarea{min-height:80px;resize:vertical}
+.note{font-size:12px;color:var(--muted)}
+.banner{padding:10px 12px;border-radius:10px;font-size:14px}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%) translateY(20px);background:#111;color:#fff;padding:10px 16px;border-radius:12px;opacity:0;pointer-events:none;transition:.2s;z-index:50;max-width:90vw;text-align:center;font-size:15px}
+#toast.show{opacity:1;transform:translateX(-50%)}
+#toast.err{background:var(--danger)}
+#sheet{position:fixed;inset:0;z-index:20;display:none}
+#sheet.open{display:block}
+#sheet .bd{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+#sheet .pan{position:absolute;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;background:var(--bg);border-radius:18px 18px 0 0;padding:16px 14px calc(env(safe-area-inset-bottom) + 18px);max-width:760px;margin:0 auto}
+.pan h2{margin:0 0 4px;font-size:20px;word-break:break-word}
+.pan .x{float:right;border:0;background:#e5e7eb;border-radius:999px;width:34px;height:34px;font-size:18px;cursor:pointer}
+.big{width:100%;max-height:360px;object-fit:contain;border-radius:12px;background:#000;display:block;margin:10px 0}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:15px}
+.kv span{color:var(--muted)}
+.kv div{word-break:break-word;white-space:pre-wrap}
+.stgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stbtn{border:2px solid var(--line);background:#fff;border-radius:10px;padding:10px 8px;cursor:pointer;font-weight:600;font-size:14px;text-align:left}
+.stbtn.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 13%,#fff);color:var(--c)}
+.steps{display:flex;flex-direction:column;gap:6px}
+.step{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:15px}
+.step .dot{width:12px;height:12px;border-radius:50%;background:#d1d5db;flex:0 0 auto}
+.step.done{color:var(--text)}
+.step.done .dot{background:var(--ok)}
+.step.cur{font-weight:700;color:var(--text)}
+.step.cur .dot{background:var(--acc);box-shadow:0 0 0 4px rgba(185,28,28,.18)}
+.hist{font-size:14px;display:flex;flex-direction:column;gap:6px}
+.hist div{display:flex;gap:8px}
+.hist time{color:var(--muted);white-space:nowrap}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.sec{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:16px 0 8px}
+.urow{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.mono{font-family:ui-monospace,Consolas,monospace;font-weight:700;letter-spacing:.05em}
+.off{opacity:.55}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="sheet"><div class="bd" data-act="close"></div><div class="pan" id="pan"></div></div>
+<div id="toast"></div>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>/* запасной источник, если jsdelivr недоступен */if(!window.supabase)document.write('<script src="https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"><\/script>');</script>
+<script>
+'use strict';
+const CFG=window.APP_CONFIG||{};
+const LOGIN_DOMAIN='orders.jetigencargo.kg';
+const ST=['Заявка','Заказали','Надо оплатить','Доставили на склад','В пути','Прибыл'];
+const STC=['#64748b','#2563eb','#d97706','#7c3aed','#0891b2','#16a34a'];
+const APP_URL=location.origin+location.pathname.replace(/index\.html$/,'');
+let SB;
+const S={uid:null,email:'',me:null,admin:false,orders:[],users:[],invites:[],urls:{},f:{st:'all',u:'all',q:''},tab:'orders',open:null};
+
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(t,kind){const el=$('#toast');el.textContent=t;el.className='show '+(kind||'');clearTimeout(toast.t);toast.t=setTimeout(()=>{el.className='';},3500);}
+const fmtD=d=>d?new Date(String(d).length===10?d+'T00:00:00':d).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',year:'2-digit'}):'';
+const fmtDT=d=>d?new Date(d).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+function errMsg(e){const m=String(e&&e.message||e);
+  if(/row-level security|permission denied/i.test(m))return'Нет прав на это действие';
+  if(/Failed to fetch|NetworkError|Load failed/i.test(m))return'Нет связи с сервером. Проверьте интернет.';
+  if(/JWT|session/i.test(m))return'Сессия истекла. Обновите страницу и войдите снова.';
+  return m;}
+function loginToEmail(v){v=String(v||'').trim();return v.includes('@')?v:v.toLowerCase()+'@'+LOGIN_DOMAIN;}
+function emailToLogin(e){e=String(e||'');return e.toLowerCase().endsWith('@'+LOGIN_DOMAIN)?e.slice(0,-(LOGIN_DOMAIN.length+1)):e;}
+const userById=id=>S.users.find(u=>u.user_id===id);
+const userName=id=>{const u=userById(id);return u?(u.name||u.login):'—';};
+const canEdit=o=>S.admin||(o.user_id===S.uid&&o.status===0);
+
+function linkHTML(t){t=String(t||'').trim();if(!t)return'';
+  const m=t.match(/https?:\/\/[^\s，。、"'<>]+/i);
+  let url=m?m[0]:(/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(t)?'https://'+t:'');
+  if(url){try{const u=new URL(url);if(!/^https?:$/.test(u.protocol))url='';}catch(e){url='';}}
+  if(!url)return esc(t);
+  const rest=m&&t!==m[0]?`<div class="note">${esc(t)}</div>`:'';
+  return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Открыть ссылку ↗</a>${rest}`;}
+
+/* ---------- вход ---------- */
+function gate(inner){$('#root').innerHTML=`<div class="gate"><div class="card"><img src="icons/icon-192.png" alt=""><h1>Заказы из Китая</h1>${inner}</div></div>`;}
+function fatal(t,s,withLogout){gate(`<b>${esc(t)}</b><p class="muted" style="margin:0">${esc(s)}</p>${withLogout?'<button class="btn" data-act="logout">Выйти</button>':''}`);}
+function renderAuth(mode){
+  if(mode==='login')gate(`<form id="af">
+    <div class="f"><label for="a-login">Логин</label><input id="a-login" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></div>
+    <div class="f"><label for="a-pass">Пароль</label><input id="a-pass" type="password" autocomplete="current-password" required></div>
+    <button class="btn primary" style="width:100%" type="submit">Войти</button></form>
+    <button class="btn sm" data-act="authMode" data-v="register">Регистрация по коду</button>
+    <p class="note" style="margin:0">Забыли пароль? Напишите администратору — он выдаст новый код.</p>`);
+  else gate(`<p class="muted" style="margin:0">Код приглашения выдаёт администратор.</p><form id="af">
+    <div class="f"><label for="a-name">Ваше имя</label><input id="a-name" autocomplete="name" required></div>
+    <div class="f"><label for="a-login">Придумайте логин</label><input id="a-login" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="например: aibek" required><span class="note">Латинские буквы и цифры, без пробелов.</span></div>
+    <div class="f"><label for="a-pass">Пароль (не меньше 6 символов)</label><input id="a-pass" type="password" autocomplete="new-password" minlength="6" required></div>
+    <div class="f"><label for="a-code">Код приглашения</label><input id="a-code" class="mono" autocapitalize="characters" placeholder="ZK-XXXXXX"><span class="note">Администратор при самой первой регистрации оставляет поле пустым.</span></div>
+    <button class="btn primary" style="width:100%" type="submit">Зарегистрироваться</button></form>
+    <button class="btn sm" data-act="authMode" data-v="login">У меня уже есть аккаунт</button>`);
+  const f=$('#af');f.onsubmit=async e=>{e.preventDefault();const btn=$('button[type=submit]',f);btn.disabled=true;
+    const v=id=>{const x=$('#'+id);return x?x.value.trim():'';};
+    try{
+      if(mode==='login'){const {error}=await SB.auth.signInWithPassword({email:loginToEmail(v('a-login')),password:$('#a-pass').value});if(error)throw error;location.reload();}
+      else{const lg=v('a-login');if(!/^[a-z0-9._-]{3,30}$/i.test(lg)){toast('Логин: от 3 до 30 латинских букв или цифр, без пробелов','err');btn.disabled=false;return;}
+        try{localStorage.setItem('zk-pending',JSON.stringify({code:v('a-code'),name:v('a-name')}));}catch(e){}
+        const {data,error}=await SB.auth.signUp({email:loginToEmail(lg),password:$('#a-pass').value,options:{data:{name:v('a-name')}}});if(error)throw error;
+        if(data.session)location.reload();else{toast('Регистрация создана. Войдите.');renderAuth('login');}}
+    }catch(err){toast(authErr(err),'err');btn.disabled=false;}};
+  setTimeout(()=>{const x=$('#af input');if(x)x.focus();},50);
+}
+function authErr(e){const m=String(e&&e.message||e);if(/Invalid login/i.test(m))return'Неверный логин или пароль';if(/already registered|already been registered/i.test(m))return'Этот логин уже занят. Придумайте другой или войдите.';if(/invalid.*email|email.*invalid/i.test(m))return'Недопустимый логин. Используйте латинские буквы и цифры.';if(/at least 6/i.test(m))return'Пароль должен быть не меньше 6 символов';if(/rate limit/i.test(m))return'Слишком много попыток. Подождите минуту.';return errMsg(e);}
+function renderJoin(err){let pend={};try{pend=JSON.parse(localStorage.getItem('zk-pending')||'{}');}catch(e){}
+  gate(`<p class="muted" style="margin:0">Вы вошли как <b>${esc(emailToLogin(S.email))}</b>. Введите код приглашения.</p>
+   <form id="jf"><div class="f"><label for="j-name">Ваше имя</label><input id="j-name" value="${esc(pend.name||'')}" required></div>
+   <div class="f"><label for="j-code">Код приглашения</label><input id="j-code" class="mono" autocapitalize="characters" placeholder="ZK-XXXXXX" value="${esc(pend.code||'')}"></div>
+   <button class="btn primary" style="width:100%" type="submit">Войти по коду</button></form>${err?`<div class="banner" style="background:var(--danger-bg);color:var(--danger)">${esc(err)}</div>`:''}
+   <button class="btn sm" data-act="logout">Выйти</button>`);
+  $('#jf').onsubmit=async e=>{e.preventDefault();await redeem($('#j-code').value,$('#j-name').value);};}
+async function redeem(code,name){const {error}=await SB.rpc('redeem_invite',{p_code:String(code||'').trim(),p_name:String(name||'').trim()});
+  if(error){renderJoin(/использован/.test(error.message)?'Код не найден или уже использован. Попросите новый у администратора.':errMsg(error));return false;}
+  try{localStorage.removeItem('zk-pending');}catch(e){}location.reload();return true;}
+
+/* ---------- данные ---------- */
+async function reload(){
+  try{
+    const q=[SB.from('orders').select('*').order('created_at',{ascending:false}),SB.from('profiles').select('*').order('created_at')];
+    if(S.admin)q.push(SB.from('invites').select('*').order('created_at',{ascending:false}));
+    const r=await Promise.all(q);for(const x of r)if(x.error)throw x.error;
+    S.orders=r[0].data||[];S.users=r[1].data||[];S.invites=S.admin?(r[2].data||[]):[];
+    const me=userById(S.uid);if(me&&(!me.active||me.role!==S.me.role)){location.reload();return;}
+    await signPhotos();
+  }catch(e){toast(errMsg(e),'err');}
+  render();
+}
+async function signPhotos(){const need=[...new Set(S.orders.map(o=>o.photo).filter(p=>p&&!S.urls[p]))];if(!need.length)return;
+  const {data,error}=await SB.storage.from('photos').createSignedUrls(need,60*60*24);if(error){console.warn(error);return;}
+  for(const x of data||[])if(x.signedUrl)S.urls[x.path]=x.signedUrl;}
+
+/* ---------- экраны ---------- */
+function render(){
+  const top=`<header class="top"><div class="ttl">Заказы из Китая</div><div class="who">${esc(S.me.name||emailToLogin(S.email))}${S.admin?' · админ':''}</div><button data-act="refresh" title="Обновить">⟳</button><button data-act="logout">Выйти</button></header>`;
+  const tabs=S.admin?`<nav class="tabs"><button class="${S.tab==='orders'?'on':''}" data-act="tab" data-v="orders">Заявки</button><button class="${S.tab==='users'?'on':''}" data-act="tab" data-v="users">Пользователи</button></nav>`:'';
+  const body=S.tab==='users'&&S.admin?usersView():ordersView();
+  $('#root').innerHTML=top+`<div class="wrap">${tabs}${body}</div>`+(S.tab==='orders'?'<button class="fab" data-act="new">+ Новая заявка</button>':'');
+  if(S.tab==='orders'||!S.admin){renderList();const si=$('#f-q');if(si)si.oninput=()=>{S.f.q=si.value;renderList();};const su=$('#f-u');if(su)su.onchange=()=>{S.f.u=su.value;render();};}
+}
+function baseOrders(){return S.orders.filter(o=>S.f.u==='all'||o.user_id===S.f.u);}
+function ordersView(){
+  const base=baseOrders();const cnt=ST.map((_,i)=>base.filter(o=>o.status===i).length);
+  const chip=(v,t,n)=>`<button class="chip ${String(S.f.st)===String(v)?'on':''}" data-act="st" data-v="${v}">${t}<i>${n}</i></button>`;
+  let h=`<div class="chips">${chip('all','Все',base.length)}${chip('active','Активные',base.filter(o=>o.status<5).length)}${ST.map((t,i)=>chip(i,t,cnt[i])).join('')}</div>`;
+  h+=`<div class="filters"><input id="f-q" type="search" placeholder="Поиск по товару" value="${esc(S.f.q)}">`;
+  if(S.admin)h+=`<select id="f-u"><option value="all">Все пользователи</option>${S.users.map(u=>`<option value="${u.user_id}" ${S.f.u===u.user_id?'selected':''}>${esc(u.name||u.login)}</option>`).join('')}</select>`;
+  return h+`</div><div id="list"></div>`;
+}
+function renderList(){
+  const el=$('#list');if(!el)return;const q=S.f.q.trim().toLowerCase();const t=today();
+  const list=baseOrders().filter(o=>S.f.st==='all'||(S.f.st==='active'?o.status<5:o.status===+S.f.st))
+    .filter(o=>!q||[o.product,o.comment,o.qty,'№'+o.id,S.admin?userName(o.user_id):''].join(' ').toLowerCase().includes(q));
+  if(!list.length){el.innerHTML=`<div class="empty">${S.orders.length?'Ничего не найдено':'Заявок пока нет.<br>Нажмите «+ Новая заявка».'}</div>`;return;}
+  el.innerHTML=list.map(o=>{const url=o.photo&&S.urls[o.photo];const late=o.due&&o.due<t&&o.status<5;
+    return `<div class="card order" data-act="open" data-id="${o.id}">${url?`<img class="thumb" src="${esc(url)}" alt="" loading="lazy">`:'<div class="thumb nothumb">📦</div>'}
+    <div class="body"><div class="row1"><b>${esc(o.product)}</b><span class="pill" style="--c:${STC[o.status]}">${ST[o.status]}</span></div>
+    <div class="meta">${esc(o.qty)}${S.admin?` · <b>${esc(userName(o.user_id))}</b>`:''}</div>
+    <div class="meta">№${o.id} · ${fmtD(o.created_at)}${o.due?` · <span class="${late?'late':''}">срок ${fmtD(o.due)}</span>`:''}</div></div></div>`;}).join('');
+}
+function usersView(){
+  const unused=S.invites.filter(i=>!i.used_by);
+  let h=`<div class="sec">Пригласить</div><div class="card"><div class="f"><label for="inv-note">Для кого</label><input id="inv-note" placeholder="Имя (для себя)"></div>
+    <div class="f"><label for="inv-role">Права</label><select id="inv-role"><option value="user">Пользователь — видит только свои заявки</option><option value="admin">Администратор — видит все, меняет статусы</option></select></div>
+    <button class="btn primary" data-act="mkinv">Создать код приглашения</button></div>`;
+  if(unused.length)h+=`<div class="sec">Неиспользованные коды</div>`+unused.map(i=>`<div class="card urow"><div><div class="mono">${esc(i.code)}</div><div class="meta">${esc(i.note||'—')} · ${i.role==='admin'?'администратор':'пользователь'} · ${fmtD(i.created_at)}</div></div>
+    <div class="acts"><button class="btn sm primary" data-act="shareinv" data-v="${esc(i.code)}">Отправить</button><button class="btn sm danger" data-act="delinv" data-v="${esc(i.code)}">Удалить</button></div></div>`).join('');
+  h+=`<div class="sec">Пользователи (${S.users.length})</div>`+S.users.map(u=>{const n=S.orders.filter(o=>o.user_id===u.user_id).length;const self=u.user_id===S.uid;
+    return `<div class="card urow ${u.active?'':'off'}"><div><b>${esc(u.name||'—')}</b><div class="meta">логин: ${esc(u.login)} · ${u.role==='admin'?'администратор':'пользователь'}${u.is_owner?' · владелец':''}${u.active?'':' · <b>отключён</b>'} · заявок: ${n}</div></div>
+    ${u.is_owner||self?'':`<div class="acts"><button class="btn sm" data-act="role" data-v="${u.user_id}">${u.role==='admin'?'Сделать пользователем':'Сделать админом'}</button><button class="btn sm ${u.active?'danger':''}" data-act="active" data-v="${u.user_id}">${u.active?'Отключить':'Включить'}</button></div>`}</div>`;}).join('');
+  return h;
+}
+
+/* ---------- карточка заявки ---------- */
+function sheet(html){$('#pan').innerHTML=html;$('#sheet').classList.add('open');document.body.style.overflow='hidden';}
+function closeSheet(){$('#sheet').classList.remove('open');document.body.style.overflow='';S.open=null;}
+async function openOrder(id){
+  const o=S.orders.find(x=>x.id===+id);if(!o)return;S.open=o.id;const url=o.photo&&S.urls[o.photo];
+  let h=`<button class="x" data-act="close" aria-label="Закрыть">✕</button><h2>${esc(o.product)}</h2><div class="meta">Заявка №${o.id} · ${fmtDT(o.created_at)}</div>`;
+  if(url)h+=`<a href="${esc(url)}" target="_blank" rel="noopener"><img class="big" src="${esc(url)}" alt="Фото товара"></a>`;
+  h+=`<div class="card" style="margin-top:12px"><div class="kv">${S.admin?`<span>Заказчик</span><div><b>${esc(userName(o.user_id))}</b></div>`:''}
+    <span>Количество</span><div>${esc(o.qty||'—')}</div>
+    ${o.link?`<span>Ссылка</span><div>${linkHTML(o.link)}</div>`:''}
+    ${o.due?`<span>Срок</span><div class="${o.due<today()&&o.status<5?'late':''}">${fmtD(o.due)}</div>`:''}
+    ${o.comment?`<span>Комментарий</span><div>${esc(o.comment)}</div>`:''}</div></div>`;
+  h+=`<div class="sec">Статус</div>`;
+  if(S.admin)h+=`<div class="stgrid">${ST.map((t,i)=>`<button class="stbtn ${o.status===i?'on':''}" style="--c:${STC[i]}" data-act="setst" data-v="${i}">${i+1}. ${t}</button>`).join('')}</div>`;
+  else h+=`<div class="card steps">${ST.map((t,i)=>`<div class="step ${i<o.status?'done':''} ${i===o.status?'cur':''}"><span class="dot"></span>${t}</div>`).join('')}</div>`;
+  h+=`<div class="sec">История</div><div class="card hist" id="hist">Загрузка…</div>`;
+  if(canEdit(o))h+=`<div class="acts"><button class="btn" data-act="edit">Изменить</button><button class="btn danger" data-act="del">Удалить</button></div>`;
+  else if(!S.admin)h+=`<p class="note">Заявку уже взяли в работу — изменить её может только администратор.</p>`;
+  sheet(h);
+  const {data,error}=await SB.from('order_history').select('*').eq('order_id',o.id).order('changed_at');
+  const el=$('#hist');if(!el||S.open!==o.id)return;
+  if(error){el.textContent=errMsg(error);return;}
+  el.innerHTML=(data||[]).map(r=>`<div><time>${fmtDT(r.changed_at)}</time><span>${r.old_status==null?'Создана заявка':esc(ST[r.old_status]||'?')+' → <b>'+esc(ST[r.new_status]||'?')+'</b>'}${r.changed_by_name?` <span class="muted">(${esc(r.changed_by_name)})</span>`:''}</span></div>`).join('')||'<span class="muted">Нет записей</span>';
+}
+async function setStatus(n){const o=S.orders.find(x=>x.id===S.open);if(!o||o.status===n)return;
+  const {data,error}=await SB.from('orders').update({status:n}).eq('id',o.id).select();
+  if(error)return toast(errMsg(error),'err');if(!data||!data.length)return toast('Нет прав на это действие','err');
+  Object.assign(o,data[0]);toast('Статус: '+ST[n]);render();openOrder(o.id);}
+
+/* ---------- форма ---------- */
+function formView(o){const isNew=!o;o=o||{};const url=o.photo&&S.urls[o.photo];
+  let h=`<button class="x" data-act="close" aria-label="Закрыть">✕</button><h2>${isNew?'Новая заявка':'Заявка №'+o.id}</h2><form id="of" style="margin-top:12px">`;
+  if(S.admin&&isNew)h+=`<div class="f"><label for="o-user">Заказчик</label><select id="o-user">${S.users.filter(u=>u.active).map(u=>`<option value="${u.user_id}" ${u.user_id===S.uid?'selected':''}>${esc(u.name||u.login)}</option>`).join('')}</select></div>`;
+  h+=`<div class="f"><label for="o-product">Товар *</label><input id="o-product" required maxlength="300" value="${esc(o.product||'')}" placeholder="Что нужно купить"></div>
+    <div class="f"><label for="o-qty">Количество *</label><input id="o-qty" required maxlength="100" value="${esc(o.qty||'')}" placeholder="например: 10 шт, 2 коробки"></div>
+    <div class="f"><label for="o-link">Ссылка на товар</label><input id="o-link" maxlength="2000" value="${esc(o.link||'')}" placeholder="Taobao, 1688, Pinduoduo…" inputmode="url"></div>
+    <div class="f"><label for="o-photo">Фото</label>${url?`<img class="big" src="${esc(url)}" alt=""><label class="note"><input type="checkbox" id="o-delphoto"> удалить фото</label>`:''}<input id="o-photo" type="file" accept="image/*"><span class="note">Нужна ссылка или фото, можно оба.</span></div>
+    <div class="f"><label for="o-due">Желаемый срок</label><input id="o-due" type="date" value="${esc(o.due||'')}"></div>
+    <div class="f"><label for="o-comment">Комментарий</label><textarea id="o-comment" maxlength="3000" placeholder="Цвет, размер, модель, пожелания">${esc(o.comment||'')}</textarea></div>
+    <button class="btn primary" style="width:100%" type="submit">${isNew?'Отправить заявку':'Сохранить'}</button></form>`;
+  sheet(h);
+  $('#of').onsubmit=async e=>{e.preventDefault();const btn=$('#of button[type=submit]');btn.disabled=true;btn.textContent='Сохранение…';
+    try{await saveOrder(isNew?null:o);}catch(err){toast(errMsg(err),'err');btn.disabled=false;btn.textContent=isNew?'Отправить заявку':'Сохранить';}};
+}
+function shrink(file,max=1600){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const img=new Image();
+  img.onload=()=>{let w=img.naturalWidth,h=img.naturalHeight;const k=Math.min(1,max/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);
+    const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(img,0,0,w,h);URL.revokeObjectURL(u);
+    c.toBlob(b=>b?res(b):rej(new Error('Не удалось обработать фото')),'image/jpeg',0.82);};
+  img.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('Этот формат фото не поддерживается. Выберите JPG или PNG.'));};img.src=u;});}
+async function saveOrder(o){
+  const v=id=>{const x=$('#'+id);return x?x.value.trim():'';};
+  const rec={product:v('o-product'),qty:v('o-qty'),link:v('o-link'),comment:v('o-comment'),due:v('o-due')||null};
+  const file=$('#o-photo').files[0];const delPhoto=$('#o-delphoto')&&$('#o-delphoto').checked;
+  if(!rec.product||!rec.qty)throw new Error('Заполните товар и количество');
+  const owner=o?o.user_id:(S.admin&&$('#o-user')?$('#o-user').value:S.uid);
+  if(!file&&!rec.link&&!(o&&o.photo&&!delPhoto))throw new Error('Добавьте ссылку или фото');
+  const old=o&&o.photo;let newPath=null;
+  if(file){const blob=await shrink(file);newPath=`${owner}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;
+    const {error}=await SB.storage.from('photos').upload(newPath,blob,{contentType:'image/jpeg'});if(error)throw error;rec.photo=newPath;}
+  else if(delPhoto)rec.photo='';
+  let res;
+  if(o)res=await SB.from('orders').update(rec).eq('id',o.id).select();
+  else{rec.user_id=owner;res=await SB.from('orders').insert(rec).select();}
+  if(res.error||!res.data||!res.data.length){if(newPath)SB.storage.from('photos').remove([newPath]);throw res.error||new Error('Нет прав на это действие');}
+  if(old&&(newPath||delPhoto))SB.storage.from('photos').remove([old]).catch(()=>{});
+  toast(o?'Сохранено':'Заявка отправлена');closeSheet();await reload();
+  if(o)openOrder(o.id);
+}
+async function delOrder(){const o=S.orders.find(x=>x.id===S.open);if(!o)return;if(!confirm(`Удалить заявку №${o.id} «${o.product}»?`))return;
+  const {data,error}=await SB.from('orders').delete().eq('id',o.id).select();
+  if(error)return toast(errMsg(error),'err');if(!data||!data.length)return toast('Нет прав на это действие','err');
+  if(o.photo)SB.storage.from('photos').remove([o.photo]).catch(()=>{});
+  toast('Заявка удалена');closeSheet();reload();}
+
+/* ---------- пользователи ---------- */
+function newCode(){const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';const r=crypto.getRandomValues(new Uint8Array(6));return 'ZK-'+Array.from(r,x=>a[x%a.length]).join('');}
+async function mkInvite(){const {error}=await SB.from('invites').insert({code:newCode(),role:$('#inv-role').value,note:$('#inv-note').value.trim()});
+  if(error)return toast(errMsg(error),'err');toast('Код создан');reload();}
+async function shareInvite(code){const t=`Заказы из Китая\n${APP_URL}\n\nОткройте ссылку → «Регистрация по коду».\nКод приглашения: ${code}`;
+  if(navigator.share){try{await navigator.share({text:t});return;}catch(e){if(e&&e.name==='AbortError')return;}}
+  try{await navigator.clipboard.writeText(t);toast('Текст с кодом скопирован');}catch(e){prompt('Скопируйте текст:',t);}}
+async function delInvite(code){if(!confirm('Удалить код '+code+'?'))return;const {error}=await SB.from('invites').delete().eq('code',code);if(error)return toast(errMsg(error),'err');reload();}
+async function updUser(id,patch){const {data,error}=await SB.from('profiles').update(patch).eq('user_id',id).select();
+  if(error)return toast(errMsg(error),'err');if(!data||!data.length)return toast('Нет прав на это действие','err');toast('Сохранено');reload();}
+
+/* ---------- клики ---------- */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,v=b.dataset.v;
+  switch(a){
+    case 'authMode':renderAuth(v);break;
+    case 'logout':SB.auth.signOut().finally(()=>location.reload());break;
+    case 'refresh':reload().then(()=>toast('Обновлено'));break;
+    case 'tab':S.tab=v;render();break;
+    case 'st':S.f.st=v==='all'||v==='active'?v:+v;render();break;
+    case 'open':openOrder(b.dataset.id);break;
+    case 'close':closeSheet();break;
+    case 'new':formView(null);break;
+    case 'edit':formView(S.orders.find(x=>x.id===S.open));break;
+    case 'del':delOrder();break;
+    case 'setst':setStatus(+v);break;
+    case 'mkinv':mkInvite();break;
+    case 'shareinv':shareInvite(v);break;
+    case 'delinv':delInvite(v);break;
+    case 'role':{const u=userById(v);if(u&&confirm(`${u.name||u.login}: ${u.role==='admin'?'сделать пользователем':'сделать администратором'}?`))updUser(v,{role:u.role==='admin'?'user':'admin'});break;}
+    case 'active':{const u=userById(v);if(u&&confirm(`${u.active?'Отключить':'Включить'} ${u.name||u.login}?`))updUser(v,{active:!u.active});break;}
+  }});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sheet').classList.contains('open'))closeSheet();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.me&&!$('#sheet').classList.contains('open'))reload();});
+
+/* ---------- запуск ---------- */
+async function boot(){
+  if(!CFG.url||!CFG.key||/YOUR/.test(CFG.url))return fatal('Не заполнены настройки базы','Откройте сайт по ссылке или заполните config.js.');
+  if(!window.supabase)return gate(`<b>Не удалось подключиться</b><p class="muted" style="margin:0">Проверьте интернет (VPN или блокировщик рекламы — отключите) и обновите страницу.</p><button class="btn primary" onclick="location.reload()">Обновить</button>`);
+  SB=supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:true,autoRefreshToken:true}});
+  const {data:{session}}=await SB.auth.getSession();
+  if(!session)return renderAuth('login');
+  S.uid=session.user.id;S.email=session.user.email;
+  const {data:me,error}=await SB.from('profiles').select('*').eq('user_id',S.uid).maybeSingle();
+  if(error)return fatal('Ошибка базы',errMsg(error),true);
+  if(!me){let pend=null;try{pend=JSON.parse(localStorage.getItem('zk-pending')||'null');}catch(e){}
+    if(pend&&(pend.code||pend.name)){await redeem(pend.code,pend.name||(session.user.user_metadata||{}).name);return;}
+    return renderJoin();}
+  if(!me.active)return fatal('Доступ отключён','Обратитесь к администратору.',true);
+  S.me=me;S.admin=me.role==='admin';
+  await reload();
+}
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+boot().catch(e=>{console.error(e);fatal('Ошибка запуска',String(e&&e.message||e),true);});
+</script>
+</body>
+</html>
